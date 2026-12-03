@@ -19,15 +19,18 @@
 
 ## Why
 
-- **Configuration, not code.** A Cloud Run service, a bucket, a database or an alert is
-  a block of YAML. New Terraform is only needed for a resource type the template does
-  not cover yet.
-- **Cost follows the environment.** Dev scales to zero with no load balancer, stg has
-  the shape of pro at a fraction of the price, and pro is regional and warm.
-- **Pro is ready for an audit.** Locked audit logs, backups with point-in-time
-  recovery, IAP, Cloud Armor, signed images and security alerts that name who made
-  a change, each one mapped to ISO 27001, SOC 2 and GDPR in
-  [docs/COMPLIANCE.md](docs/COMPLIANCE.md).
+You describe infrastructure in YAML. A Cloud Run service, a bucket, a database or an
+alert is a block in a settings file, and you only write Terraform for a resource type
+the template does not cover yet.
+
+Each environment costs what it needs to. Dev scales to zero and has no load balancer.
+Stg has the shape of pro for about a third of the price. Pro is regional and keeps one
+instance warm.
+
+Pro is built to pass an audit: locked audit logs, backups with point-in-time recovery,
+IAP, Cloud Armor, signed images, and security alerts that name who made a change.
+[docs/COMPLIANCE.md](docs/COMPLIANCE.md) maps each control to ISO 27001, SOC 2 and
+GDPR.
 
 ## What you get
 
@@ -104,26 +107,26 @@ flowchart LR
 
 ## Quick start
 
-1. **Prerequisites.** Terraform 1.14.0 or later, the `gcloud` CLI with application
-   default credentials (`gcloud auth application-default login`), one GCP project per
-   environment and an ops project that holds the state bucket. `AGENTS.md` describes
-   the folder and project layout and the commands to create it.
-2. **Settings.** In `settings/default.yaml` set `client.name` (the prefix of every
-   resource name), `region_name` and `iac.repo`. In `settings/dev.yaml`, `stg.yaml` or
-   `pro.yaml` replace the placeholders: `example-app-<env>`, the billing account
+1. Install Terraform 1.14.0 or later and the `gcloud` CLI, and log in with
+   `gcloud auth application-default login`. You need one GCP project per environment
+   and an ops project that holds the state bucket. `AGENTS.md` describes the folder
+   and project layout and the commands to create it.
+2. In `settings/default.yaml` set `client.name` (the prefix of every resource name),
+   `region_name` and `iac.repo`. In `settings/dev.yaml`, `stg.yaml` or `pro.yaml`
+   replace the placeholders: `example-app-<env>`, the billing account
    `000000-000000-000000`, `replace-me@example.com` and the GitHub owner
-   `example-org`. Another environment starts as a copy of the closest file.
-3. **Backend.** `cp backend.hcl.example backend.hcl` and set `bucket` to the state
-   bucket (and `prefix` if several stacks share it). `backend.hcl` is gitignored.
-4. **Init.**
+   `example-org`. To add another environment, copy the closest file.
+3. Run `cp backend.hcl.example backend.hcl` and set `bucket` to the state bucket (and
+   `prefix` if several stacks share it). `backend.hcl` is gitignored.
+4. Initialise the backend.
    ```bash
    terraform init -backend-config=backend.hcl
    ```
-5. **Workspace.** The name picks the settings file.
+5. Create the workspace. Its name picks the settings file.
    ```bash
    terraform workspace new dev
    ```
-6. **Plan.**
+6. Plan.
    ```bash
    terraform plan -out=dev.tfplan
    ```
@@ -152,21 +155,22 @@ traffic, not a quote.
 
 ## Cost
 
-- **What drives it.** The load balancer forwarding rule and the Cloud Armor policy
-  (about 34 USD together) are the floor of stg and pro. Then the Cloud SQL tier, a
-  regional instance in pro that bills both zones, Redis, and the always-allocated
-  Cloud Run instance of pro.
-- **How dev stays cheap.** No load balancer, no Redis, no Cloud NAT, a shared-core
-  database, Cloud Run scaled to zero with CPU only during requests, 30 days of logs,
-  and no audit archive, uptime checks or image scanning.
-- **Budgets.** Every reference file sets `budget` with alerts at 50, 90 and 100
-  percent of spend, and pro at 75 too. The amounts are placeholders in EUR, and
-  Cloud Billing refuses a budget in a currency other than the billing account's.
-  Set each one above the estimate.
-- **Opt-in auto stop.** `budget.enable_auto_stop: true` deploys a function that turns
-  billing off when the budget is hit, which stops every service in the project. It is
-  `false` in every reference file. See
-  [docs/billing-budget-control.md](docs/billing-budget-control.md).
+Stg and pro cannot cost less than the load balancer forwarding rule and the Cloud
+Armor policy, about 34 USD together. After that the bill comes from the Cloud SQL
+tier, Redis, and in pro a regional database that bills both zones plus a Cloud Run
+instance that is always allocated.
+
+Dev is cheap because it has no load balancer, no Redis and no Cloud NAT. Its database
+is shared-core, Cloud Run scales to zero and gets CPU only during requests, logs are
+kept 30 days, and there is no audit archive, uptime check or image scanning.
+
+Every reference file sets `budget` with alerts at 50, 90 and 100 percent of spend, and
+pro at 75 too. The amounts are placeholders in EUR, and Cloud Billing refuses a budget
+in a currency other than the billing account's. Set each amount above the estimate.
+
+`budget.enable_auto_stop: true` deploys a function that turns billing off when the
+budget is hit, which stops every service in the project. It is `false` in every
+reference file. See [docs/billing-budget-control.md](docs/billing-budget-control.md).
 
 ## Security
 
@@ -189,9 +193,10 @@ the YAML. Pro adds:
 - pgAudit and connection logs on PostgreSQL, 30 backups with point-in-time recovery,
   and bucket versions kept 30 days then deleted.
 
-[docs/COMPLIANCE.md](docs/COMPLIANCE.md) maps each control to its setting, its
-Terraform resource, the evidence an auditor can pull and ISO 27001, SOC 2 and GDPR,
-and lists what stays with you. Vulnerability reports: [SECURITY.md](SECURITY.md).
+For each control, [docs/COMPLIANCE.md](docs/COMPLIANCE.md) gives the setting, the
+Terraform resource, the evidence an auditor can pull, and where it falls under ISO
+27001, SOC 2 and GDPR. It also lists what stays your responsibility. To report a
+vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Configuration
 
@@ -270,11 +275,11 @@ secret.
 
 ## Using the template
 
-Start from "Use this template" on GitHub or a clone, follow the quick start, and keep
-the settings files as the only place where infrastructure is described. Resources
-made in the console are drift that the next plan cannot explain: add them to the YAML,
-or import them. Secret values go in with `gcloud secrets versions add` or through SOPS
-(`docs/SOPS.md`), never in YAML.
+Click "Use this template" on GitHub, or clone the repository, and follow the quick
+start. Describe infrastructure only in the settings files. A resource made in the
+console is drift that the next plan cannot explain, so add it to the YAML or import
+it. Never put a secret value in YAML: add it with `gcloud secrets versions add` or
+through SOPS (`docs/SOPS.md`).
 
 ## Maintaining it
 
